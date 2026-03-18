@@ -2,56 +2,69 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Contact;
+use App\Models\PaymentOrder;
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Http\Request;
 
 class AdminController extends Controller
 {
-    private $admin_email = 'admin@usmanbusiness.com';
-    private $admin_password = 'admin123'; // simple password, later hash kar sakte ho
-
-    // Login form
-    public function showLoginForm()
+    public function dashboard()
     {
-        return view('admin.login');
-    }
-
-    // Login submit
-    public function login(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email',
-            'password' => 'required'
+        return view('admin.dashboard', [
+            'totalUsers' => User::count(),
+            'totalAdmins' => User::where('is_admin', true)->count(),
+            'totalMessages' => Contact::count(),
+            'totalProjects' => Project::count(),
+            'totalPayments' => PaymentOrder::count(),
+            'recentMessages' => Contact::latest()->limit(5)->get(),
         ]);
-
-        if ($request->email === $this->admin_email && $request->password === $this->admin_password) {
-            $request->session()->put('is_admin', true);
-            return redirect()->route('admin.messages');
-        }
-
-        return back()->with('error', 'Invalid credentials!');
     }
 
-    // Logout
-    public function logout(Request $request)
-    {
-        $request->session()->forget('is_admin');
-        return redirect()->route('admin.login');
-    }
-
-    // Show messages
     public function messages()
     {
         $contacts = Contact::latest()->get();
         return view('admin.messages', compact('contacts'));
     }
 
-    // Delete message
     public function deleteMessage($id)
     {
         $contact = Contact::findOrFail($id);
         $contact->delete();
 
         return back()->with('success', 'Message deleted successfully!');
+    }
+
+    public function users()
+    {
+        $users = User::latest()->get();
+        return view('admin.users', compact('users'));
+    }
+
+    public function toggleAdmin(User $user)
+    {
+        $user->is_admin = !$user->is_admin;
+        $user->save();
+
+        return back()->with('success', 'User role updated successfully.');
+    }
+
+    public function payments()
+    {
+        $payments = PaymentOrder::latest()->get();
+        return view('admin.payments', compact('payments'));
+    }
+
+    public function updatePaymentStatus(Request $request, PaymentOrder $payment)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:pending,paid,failed,cancelled',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        $payment->update($validated);
+
+        return back()->with('success', 'Payment status updated.');
     }
 }

@@ -4,14 +4,18 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AdminMiddleware
 {
     public function handle(Request $request, Closure $next)
     {
-        // Check if admin is logged in (you can adjust session key)
-        if (!$request->session()->has('is_admin')) {
-            return redirect()->route('admin.login'); // make sure admin.login route exists
+        if (!Auth::check()) {
+            return redirect()->route('login');
+        }
+
+        if (!Auth::user()->is_admin) {
+            abort(403, 'Unauthorized');
         }
 
         return $next($request);
